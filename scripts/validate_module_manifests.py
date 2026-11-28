@@ -79,6 +79,40 @@ def _check_destination(destination: Any, label: str,
     return _safe_relative_path(destination, label, errors)
 
 
+def _validate_copilot_profile(root: Path, source: str, label: str,
+                              errors: list[str]) -> None:
+    try:
+        path = (root / source).resolve(strict=True)
+        path.relative_to(root)
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError, ValueError) as exc:
+        errors.append(f"{label}: cannot read profile inside repository ({exc})")
+        return
+    if not lines or lines[0].strip() != "---":
+        errors.append(f"{label}: missing YAML frontmatter")
+        return
+    try:
+        end = next(i for i, line in enumerate(lines[1:], 1) if line.strip() == "---")
+    except StopIteration:
+        errors.append(f"{label}: missing closing YAML frontmatter delimiter")
+        return
+
+    flags = {"user-invocable": [], "disable-model-invocation": []}
+    for line in lines[1:end]:
+        if not line.strip() or line.lstrip().startswith("#") or line[0].isspace():
+            continue
+        match = re.match(r"^([A-Za-z][A-Za-z0-9_-]*):(?:\s|$)(.*)$", line)
+        if not match:
+            errors.append(f"{label}: unsupported top-level frontmatter entry {line!r}")
+            continue
+        key, value = match.groups()
+        if key in flags:
+            flags[key].append(value)
+    for key, values in flags.items():
+        if len(values) != 1 or not re.fullmatch(r"false\s*(?:#.*)?", values[0]):
+            errors.append(f"{label}: {key} must be declared once as the boolean false")
+
+
 def _validate_core_inventory(
     root: Path,
     inventory_path: str,
@@ -256,7 +290,9 @@ def validate_catalog(
     data_roots: dict[str, str] = {}
     for module_id, reference in modules.items():
         label = f"module {module_id!r}"
-        if not isinstance(module_id, str) or not module_id:
+        if (not isinstance(module_id, str) or not module_id
+                or "/" in module_id or "\\" in module_id
+                or module_id in (".", "..")):
             errors.append(f"{label}: invalid module id")
             continue
         if not isinstance(reference, dict):
@@ -269,6 +305,11 @@ def validate_catalog(
         guide_path = _safe_relative_path(
             reference.get("installGuide"), f"{label} installGuide reference", errors
         )
+        base = f".opendevkit/modules/{module_id}"
+        if manifest_path != f"{base}/manifest.json":
+            errors.append(f"{label}: manifest reference must be {base}/manifest.json")
+        if guide_path != f"{base}/install.md":
+            errors.append(f"{label}: installGuide reference must be {base}/install.md")
         if guide_path is not None:
             guide_entry = core_by_source.get(guide_path)
             if (
@@ -383,6 +424,8 @@ def validate_catalog(
         if not isinstance(adapters, dict):
             errors.append(f"{label} manifest: adapters must be an object")
             continue
+        if "github-copilot" not in adapters:
+            errors.append(f"{label} manifest: github-copilot adapter is required")
         for adapter_id, adapter in adapters.items():
             adapter_label = f"{label} adapter {adapter_id!r}"
             if not isinstance(adapter, dict):
@@ -404,6 +447,17 @@ def validate_catalog(
                         errors.append(
                             f"{adapter_label}: {field} must reference a {expected_host!r} file"
                         )
+                    if adapter_id == "github-copilot" and declared is not None:
+                        expected_source = (
+                            f"{base}/core/agent.core.md" if field == "specialistFile"
+                            else f"{base}/adapters/github-copilot/odk-{module_id}.agent.md"
+                        )
+                        if declared.get("source") != expected_source:
+                            errors.append(
+                                f"{adapter_label}: {field} must reference {expected_source}"
+                            )
+                        elif field == "profileFile":
+                            _validate_copilot_profile(root, expected_source, adapter_label, errors)
             commands = adapter.get("commands")
             if not isinstance(commands, list) or not all(
                 isinstance(item, str) and item for item in commands

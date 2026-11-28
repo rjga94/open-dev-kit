@@ -21,13 +21,27 @@ class ModuleManifestValidatorTests(unittest.TestCase):
         (self.root / ".opendevkit/agents").mkdir(parents=True)
         (self.root / ".opendevkit/modules/wiki").mkdir(parents=True)
         (self.root / "source.md").write_text("source", encoding="utf-8")
-        (self.root / "install.md").write_text("guide", encoding="utf-8")
         self.catalog_path = ".opendevkit/agents/manifest.json"
         self.module_path = ".opendevkit/modules/wiki/manifest.json"
+        self.guide_path = ".opendevkit/modules/wiki/install.md"
+        self.agent_path = ".opendevkit/modules/wiki/core/agent.core.md"
+        self.profile_path = (
+            ".opendevkit/modules/wiki/adapters/github-copilot/odk-wiki.agent.md"
+        )
+        for path in (self.agent_path, self.profile_path):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / self.guide_path).write_text("guide", encoding="utf-8")
+        (self.root / self.agent_path).write_text("agent instructions", encoding="utf-8")
+        self.profile = (
+            "---\nname: ODK Wiki\ndescription: Wiki agent\n"
+            "user-invocable: false\ndisable-model-invocation: false\n---\n"
+            "Follow the agent instructions.\n"
+        )
+        (self.root / self.profile_path).write_text(self.profile, encoding="utf-8")
         self.catalog = {
             "schemaVersion": 1,
             "optionalModules": {
-                "wiki": {"manifest": self.module_path, "installGuide": "install.md"}
+                "wiki": {"manifest": self.module_path, "installGuide": self.guide_path}
             },
         }
         self.inventory_path = ".opendevkit/agents/core-installation.json"
@@ -40,8 +54,8 @@ class ModuleManifestValidatorTests(unittest.TestCase):
                  "installAs": self.catalog_path, "host": "core", "kind": "metadata"},
                 {"id": "module-manifest", "source": self.module_path,
                  "installAs": self.module_path, "host": "core", "kind": "metadata"},
-                {"id": "module-guide", "source": "install.md",
-                 "installAs": "install.md", "host": "core", "kind": "metadata"},
+                {"id": "module-guide", "source": self.guide_path,
+                 "installAs": self.guide_path, "host": "core", "kind": "metadata"},
                 {"id": "core-adapter", "source": "source.md",
                  "installAs": ".github/agents/odk.agent.md",
                  "host": "github-copilot", "kind": "core"},
@@ -59,9 +73,9 @@ class ModuleManifestValidatorTests(unittest.TestCase):
             "id": "wiki",
             "runtimeDataRoots": [".opendevkit/wiki"],
             "files": [
-                {"id": "specialist", "source": "source.md",
-                 "installAs": ".opendevkit/modules/wiki/specialist.md", "host": "core"},
-                {"id": "profile", "source": "source.md",
+                {"id": "specialist", "source": self.agent_path,
+                 "installAs": self.agent_path, "host": "core"},
+                {"id": "profile", "source": self.profile_path,
                  "installAs": ".github/agents/wiki.agent.md", "host": "github-copilot"},
                 {"id": "skill", "source": "source.md",
                  "installAs": ".github/skills/wiki/SKILL.md", "host": "github-copilot"},
@@ -95,6 +109,64 @@ class ModuleManifestValidatorTests(unittest.TestCase):
 
     def errors(self):
         return validate_catalog(self.root)
+
+    def test_required_base_files_and_copilot_adapter(self):
+        self.assertEqual(self.errors(), [])
+        for path in (self.module_path, self.guide_path, self.agent_path, self.profile_path):
+            with self.subTest(path=path):
+                original = (self.root / path).read_bytes()
+                (self.root / path).unlink()
+                self.assertTrue(self.errors())
+                (self.root / path).write_bytes(original)
+
+        self.module["adapters"] = {}
+        self.write_fixtures()
+        self.assertTrue(any("github-copilot" in error for error in self.errors()))
+
+    def test_base_paths_and_adapter_references_must_match(self):
+        for field in ("specialistFile", "profileFile"):
+            with self.subTest(field=field):
+                self.module["adapters"]["github-copilot"]["agent"][field] = "skill"
+                self.write_fixtures()
+                self.assertTrue(any(field in error for error in self.errors()))
+                self.module["adapters"]["github-copilot"]["agent"][field] = (
+                    "specialist" if field == "specialistFile" else "profile"
+                )
+        self.module["files"][1]["source"] = "source.md"
+        self.write_fixtures()
+        self.assertTrue(any("profileFile" in error for error in self.errors()))
+
+    def test_metadata_must_use_module_base_paths(self):
+        self.catalog["optionalModules"]["wiki"]["installGuide"] = "source.md"
+        self.write_fixtures()
+        self.assertTrue(any("installGuide reference must be" in error for error in self.errors()))
+        self.catalog["optionalModules"]["wiki"]["manifest"] = "source.md"
+        self.write_fixtures()
+        self.assertTrue(any("manifest reference must be" in error for error in self.errors()))
+
+    def test_copilot_profile_flags_are_explicit_false_booleans(self):
+        for flag in ("user-invocable", "disable-model-invocation"):
+            for value in ("true", "'false'", ""):
+                with self.subTest(flag=flag, value=value):
+                    replacement = f"{flag}: {value}" if value else ""
+                    text = self.profile.replace(f"{flag}: false", replacement)
+                    (self.root / self.profile_path).write_text(text, encoding="utf-8")
+                    self.assertTrue(any(flag in error for error in self.errors()))
+        (self.root / self.profile_path).write_text(
+            self.profile.replace("user-invocable: false", "user-invocable: false\nuser-invocable: true"),
+            encoding="utf-8",
+        )
+        self.assertTrue(any("user-invocable" in error for error in self.errors()))
+
+    def test_profile_flags_must_be_in_unambiguous_frontmatter(self):
+        for text in (
+            self.profile.replace("---\n", "", 1),
+            self.profile.replace("user-invocable: false", "'user-invocable': false"),
+            self.profile.replace("user-invocable: false", "<<: *defaults\nuser-invocable: false"),
+        ):
+            with self.subTest(text=text):
+                (self.root / self.profile_path).write_text(text, encoding="utf-8")
+                self.assertTrue(self.errors())
 
     def test_valid_readiness_workflow_reference(self):
         self.module["files"].append(

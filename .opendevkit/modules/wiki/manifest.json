@@ -6,8 +6,8 @@
   "files": [
     {
       "id": "specialist",
-      "source": ".opendevkit/modules/wiki/core/specialist.md",
-      "installAs": ".opendevkit/modules/wiki/core/specialist.md",
+      "source": ".opendevkit/modules/wiki/core/agent.core.md",
+      "installAs": ".opendevkit/modules/wiki/core/agent.core.md",
       "host": "core"
     },
     {
@@ -54,7 +54,7 @@
     },
     {
       "id": "copilot-agent-profile",
-      "source": ".opendevkit/modules/wiki/adapters/github-copilot/agent.md",
+      "source": ".opendevkit/modules/wiki/adapters/github-copilot/odk-wiki.agent.md",
       "installAs": ".github/agents/odk-wiki.agent.md",
       "host": "github-copilot"
     },

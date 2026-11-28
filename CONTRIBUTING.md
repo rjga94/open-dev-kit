@@ -1,10 +1,32 @@
 # Contributing to ODK
 
+## Creating a module
+
+Each optional module has this base source structure:
+
+```text
+.opendevkit/modules/<module>/
+  manifest.json
+  install.md
+  core/
+    agent.core.md
+  adapters/
+    github-copilot/
+      odk-<module>.agent.md
+```
+
+- `manifest.json` identifies the module, declares its runtime data roots and installable file mappings, and references its adapter files by ID.
+- `install.md` describes prerequisites, module-specific setup questions (or explicitly states there are none), and installation verification.
+- `core/agent.core.md` describes the agent's responsibilities, boundaries, and how it reports results and clarification needs to ODK.
+- The GitHub Copilot adapter profile describes the agent and points to its installed shared instructions. Its YAML frontmatter must explicitly contain `user-invocable: false` and `disable-model-invocation: false`, so it is hidden from the picker but available for delegation. Use plain top-level keys and unquoted boolean values for these flags.
+
+Add shared workflows, standards, adapter skills, and other supported adapters only when needed. Register the module's manifest and install guide in `.opendevkit/agents/manifest.json` and include both as metadata in `.opendevkit/agents/core-installation.json`.
+
 ## Module maintenance
 
-ODK modules separate shared behavior from host-specific integration. Put host-independent guidance and workflows in a module's `core/`; put host-specific agent/profile and command or skill packaging in `adapters/<host>/`. For example, Wiki's shared specialist, workflows, and standards are under `.opendevkit/modules/wiki/core/`, while its GitHub Copilot agent and skills are under `.opendevkit/modules/wiki/adapters/github-copilot/`.
+ODK modules separate shared behavior from host-specific integration. Put host-independent guidance and workflows in a module's `core/`; put host-specific agent/profile and command or skill packaging in `adapters/<host>/`.
 
-Treat files in the module source tree as canonical. `.opendevkit/agents/manifest.json` is the central discovery catalog: each optional-module entry points to that module's `manifest.json` and `install.md`. A module manifest uses `schemaVersion: 1`, an `id` matching its catalog key, and a `files` array of unique `{id, source, installAs, host}` records (`host` is `core` or a declared adapter). Adapter agent and skill metadata refer to those file IDs rather than repeating paths; each declared source and destination appears in one mapping only. The module-owned manifest alone declares installable sources and their `installAs` destinations, including host-adapter mappings; do not duplicate file mappings in the central catalog or prose. For example, Wiki owns the mapping from its GitHub Copilot profile template to `.github/agents/odk-wiki.agent.md` and its skill destinations in `.opendevkit/modules/wiki/manifest.json`. Maintain the sources and module manifest; do not treat installed copies as the source of truth.
+Treat files in the module source tree as canonical. `.opendevkit/agents/manifest.json` is the central discovery catalog: each optional-module entry points to that module's `manifest.json` and `install.md`. A module manifest uses `schemaVersion: 1`, an `id` matching its catalog key, and a `files` array of unique `{id, source, installAs, host}` records (`host` is `core` or a declared adapter). Adapter agent and skill metadata refer to those file IDs rather than repeating paths; each declared source and destination appears in one mapping only. The module-owned manifest alone declares installable sources and their `installAs` destinations, including host-adapter mappings; do not duplicate file mappings in the central catalog or prose. Maintain the sources and module manifest; do not treat installed copies as the source of truth.
 
 Keep project runtime data (for example, data created when a module is used in a consuming project) separate from ODK's module definitions, workflows, and adapter assets. Each module manifest must declare every project-relative runtime data directory in `runtimeDataRoots`, or `[]` if it has none. Managed destinations must not equal, contain, or be inside any declared data root, including through symlinks. Only claim support for host adapters that actually exist and have been validated; do not imply support for hosts without an adapter.
 

@@ -183,7 +183,7 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
                 self.assertIn(requirement, readiness)
 
         for path in (
-            ".opendevkit/modules/wiki/core/specialist.md",
+            ".opendevkit/modules/wiki/core/agent.core.md",
             ".opendevkit/modules/wiki/core/workflows/wiki-module.md",
             ".opendevkit/modules/wiki/install.md",
         ):
