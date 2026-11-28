@@ -169,24 +169,35 @@ After module selection, readiness SHALL consult only selected modules' installat
 - **WHEN** the selected modules' installation guidance requires no unanswered setup decisions
 - **THEN** readiness prepares the plan without an unnecessary module-specific interview
 
-### Requirement: Readiness fetches module assets from one resolved ODK commit
-Readiness SHALL use the repository and exact commit recorded during core bootstrap when available. If source provenance is absent, it SHALL resolve the latest commit from the canonical ODK repository and plan to refresh all ODK-managed core files and selected module assets from that same commit; it SHALL NOT mix revisions.
+### Requirement: Modules declare runtime-data roots
+Every module manifest SHALL explicitly declare all project-relative runtime-data roots, using an empty list when the module has no runtime data. Invalid or missing declarations SHALL be rejected before module installation or update planning.
+
+#### Scenario: Module owns project data
+- **WHEN** a module stores runtime data in a consuming project
+- **THEN** its manifest declares each runtime-data root
+
+#### Scenario: Module has no runtime data
+- **WHEN** a module stores no runtime data in a consuming project
+- **THEN** its manifest declares an empty list of runtime-data roots
+
+#### Scenario: A declaration is missing or unsafe
+- **WHEN** a module's runtime-data declaration is missing, malformed, or unsafe
+- **THEN** installation or update planning reports the invalid declaration and stops before writes
+
+### Requirement: Readiness fetches module assets from the installed ODK release
+Readiness SHALL fetch selected optional-module assets and enabled-module readiness inputs from the repository and published release recorded during core bootstrap. It SHALL NOT mix releases or silently substitute another source.
 
 #### Scenario: The recorded source is available
 - **WHEN** readiness prepares an optional-module installation plan from the recorded source
-- **THEN** every fetched module asset comes from the recorded repository commit
+- **THEN** every fetched module asset comes from the recorded repository release
 
-#### Scenario: A legacy installation has no source provenance
-- **WHEN** readiness prepares optional-module setup for a core installation without recorded source metadata
-- **THEN** it resolves the latest canonical ODK commit and includes the complete ODK-managed core refresh and selected module assets from that same commit in one plan, even when the selection is empty
-
-#### Scenario: The resolved source cannot be retrieved
-- **WHEN** readiness cannot retrieve the resolved repository commit or a selected asset from it
+#### Scenario: The recorded release cannot be retrieved
+- **WHEN** readiness cannot retrieve the recorded repository release or a required module asset from it
 - **THEN** it reports the failure and does not install or enable that module
 
-#### Scenario: The legacy refresh plan is declined
-- **WHEN** the user declines a plan containing a legacy core refresh and optional-module installation
-- **THEN** readiness leaves core and module files unchanged and keeps optional-module setup pending
+#### Scenario: Source release metadata is absent or invalid
+- **WHEN** readiness cannot determine the installed repository and release from valid metadata
+- **THEN** it reports the missing or invalid source and does not select a different release or install module assets
 
 ### Requirement: Readiness clarification questions use bounded choices
 The orchestrator SHALL ask each unresolved readiness decision as one focused question with concise, closed answer choices grounded in the specialist's evidence. It SHALL not require a free-form explanation or ask about a topic already established by evidence or prior user input.

@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "id": "core-config",
+      "source": ".opendevkit/config.json",
+      "installAs": ".opendevkit/config.json",
+      "host": "core",
+      "kind": "configuration"
+    },
+    {
+      "id": "orchestrator",
+      "source": ".opendevkit/agents/orchestrator.md",
+      "installAs": ".opendevkit/agents/orchestrator.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "readiness",
+      "source": ".opendevkit/agents/readiness.md",
+      "installAs": ".opendevkit/agents/readiness.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "implementation",
+      "source": ".opendevkit/agents/implementation.md",
+      "installAs": ".opendevkit/agents/implementation.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "installation-inventory",
+      "source": ".opendevkit/agents/core-installation.json",
+      "installAs": ".opendevkit/agents/core-installation.json",
+      "host": "core",
+      "kind": "metadata"
+    },
+    {
+      "id": "agent-catalog",
+      "source": ".opendevkit/agents/manifest.json",
+      "installAs": ".opendevkit/agents/manifest.json",
+      "host": "core",
+      "kind": "metadata"
+    },
+    {
+      "id": "readiness-workflow",
+      "source": ".opendevkit/workflows/readiness-refactor.md",
+      "installAs": ".opendevkit/workflows/readiness-refactor.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "update-workflow",
+      "source": ".opendevkit/workflows/update.md",
+      "installAs": ".opendevkit/workflows/update.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "openspec-context-workflow",
+      "source": ".opendevkit/workflows/openspec-context.md",
+      "installAs": ".opendevkit/workflows/openspec-context.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "openspec-setup-workflow",
+      "source": ".opendevkit/workflows/openspec-setup.md",
+      "installAs": ".opendevkit/workflows/openspec-setup.md",
+      "host": "core",
+      "kind": "core"
+    },
+    {
+      "id": "wiki-module-manifest",
+      "source": ".opendevkit/modules/wiki/manifest.json",
+      "installAs": ".opendevkit/modules/wiki/manifest.json",
+      "host": "core",
+      "kind": "metadata"
+    },
+    {
+      "id": "wiki-install-guide",
+      "source": ".opendevkit/modules/wiki/install.md",
+      "installAs": ".opendevkit/modules/wiki/install.md",
+      "host": "core",
+      "kind": "metadata"
+    },
+    {
+      "id": "orchestrator-profile",
+      "source": ".github/agents/odk.agent.md",
+      "installAs": ".github/agents/odk.agent.md",
+      "host": "github-copilot",
+      "kind": "core"
+    },
+    {
+      "id": "readiness-profile",
+      "source": ".github/agents/odk-readiness.agent.md",
+      "installAs": ".github/agents/odk-readiness.agent.md",
+      "host": "github-copilot",
+      "kind": "core"
+    },
+    {
+      "id": "implementation-profile",
+      "source": ".github/agents/odk-implementation.agent.md",
+      "installAs": ".github/agents/odk-implementation.agent.md",
+      "host": "github-copilot",
+      "kind": "core"
+    },
+    {
+      "id": "readiness-skill",
+      "source": ".github/skills/odk-readiness-check/SKILL.md",
+      "installAs": ".github/skills/odk-readiness-check/SKILL.md",
+      "host": "github-copilot",
+      "kind": "core"
+    },
+    {
+      "id": "update-skill",
+      "source": ".github/skills/odk-update/SKILL.md",
+      "installAs": ".github/skills/odk-update/SKILL.md",
+      "host": "github-copilot",
+      "kind": "core"
+    }
+  ],
+  "adapters": {
+    "github-copilot": {
+      "agentProfiles": [
+        "orchestrator-profile",
+        "readiness-profile",
+        "implementation-profile"
+      ],
+      "commands": [
+        "odk-readiness-check",
+        "odk-update"
+      ],
+      "skills": [
+        {
+          "name": "odk-readiness-check",
+          "file": "readiness-skill"
+        },
+        {
+          "name": "odk-update",
+          "file": "update-skill"
+        }
+      ]
+    }
+  }
+}

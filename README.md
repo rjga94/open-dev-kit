@@ -19,11 +19,36 @@ Core installation does not enable optional modules or seed module data.
 ## Install
 
 Follow [INSTALL.md](INSTALL.md) to install ODK into an existing or new project.
-Installation guidance resolves the requested GitHub repository revision,
-preserves existing files, and reports conflicts before writing.
+Installation guidance resolves a release from the requested GitHub repository,
+preserves existing files, and reports conflicts before writing. Installations
+use published GitHub releases only; when no version is specified, the highest
+semantic version is selected, including pre-releases. Core is installed
+first; optional modules are selected separately.
 
 After core installation, select **ODK** in the VS Code Agent picker. Run
 `/odk-readiness-check` to assess the project and choose optional modules.
+
+## Update
+
+Select **ODK** and run `/odk-update` to check for a newer published release.
+By default, the highest semantic version is selected, including pre-releases;
+you can request a specific newer release instead. Downgrades are not supported.
+
+The update covers core and all enabled modules together. It previews additions,
+replacements, removals, and configuration changes before asking for approval.
+Each locally modified managed file also requires separate approval before it
+can be replaced or removed. Declining either approval leaves the installation
+unchanged.
+
+Updates preserve project configuration, unrelated files, module selection, and
+module data such as Wiki content. Only the recorded release changes in the
+configuration. If an update fails after writes begin, ODK reports the partial
+state and any required manual recovery; it does not promise rollback.
+
+Commit-based installations are not automatically migrated. Updates also
+require both the installed and target releases to contain the required
+inventories and module data-root declarations; older releases without them
+cannot be updated by this workflow.
 
 ## Documentation
 

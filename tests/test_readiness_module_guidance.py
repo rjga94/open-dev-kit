@@ -55,9 +55,15 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         skill = read(".github/skills/odk-readiness-check/SKILL.md")
 
         self.assertIn("/odk-readiness-check", readiness)
-        self.assertIn('"commands": ["odk-readiness-check"]', catalog)
+        readiness_agent = next(
+            agent for agent in json.loads(catalog)["coreAgents"]
+            if agent["id"] == "readiness"
+        )
+        self.assertIn("odk-readiness-check", readiness_agent["commands"])
         self.assertIn('"name": "odk-readiness-check"', catalog)
-        self.assertIn("skills: ['odk-readiness-check']", agent_profile)
+        self.assertIn(
+            "skills: ['odk-readiness-check', 'odk-update']", agent_profile
+        )
         self.assertIn("name: odk-readiness-check", skill)
         for text in (readiness, catalog, agent_profile, skill):
             self.assertNotIn("odk-readiness-refactor", text)
@@ -197,7 +203,7 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertNotIn("Wiki", read(path))
 
-    def test_recorded_provenance_never_falls_back_on_retrieval_failure(self):
+    def test_recorded_release_is_the_only_readiness_source(self):
         for path in (
             ".opendevkit/workflows/readiness-refactor.md",
             ".opendevkit/agents/readiness.md",
@@ -207,68 +213,52 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
             with self.subTest(path=path):
                 text = read(path)
                 self.assertIn("source.repository", text)
-                self.assertIn("source.commit", text)
-                self.assertIn("read-only", text)
+                self.assertIn("source.release", text)
                 self.assertIn("branch", text)
-                self.assertIn("latest", text)
-                self.assertIn("abbreviated", text)
-                self.assertIn("partial plan", text)
-                self.assertIn("cannot be retrieved or validated", text)
-                self.assertRegex(text, r"even (?:on|if) (?:retrieval )?fail")
+                self.assertIn("transient", text)
+                self.assertIn("snapshot", text)
+                self.assertIn("before", text)
+                self.assertIn("write", text)
 
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         self.assertIn("`files[].source`", workflow)
         self.assertIn("every manifest `installAs` destination", workflow)
-        self.assertIn("complete proposed contents or diff for each destination", workflow)
+        self.assertIn("complete proposed contents or diffs for each destination", workflow)
         self.assertIn("retrieved and validated above", workflow)
         self.assertIn("separate replacement approval", workflow)
         self.assertIn("module-atomic conflict behavior", workflow)
+        self.assertIn("Do not use the default branch", workflow)
+        self.assertIn("Do not persist the transient commit", workflow)
+        self.assertIn("same repository and resolved snapshot", workflow)
+        self.assertIn("source.commit", workflow)
 
-    def test_legacy_resolution_and_complete_same_commit_plan(self):
+    def test_release_metadata_and_required_sources_fail_closed(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         for requirement in (
-            "If source provenance is entirely absent",
-            "https://github.com/rjga94/ai-dev-ki",
-            "current default branch",
-            "Resolve once",
-            "full 40-hex commit SHA",
-            "retrieve everything by that immutable SHA",
-            "applies even for an empty selection",
-            "pinned `INSTALL.md` and core catalog",
-            "every catalog-referenced lightweight module manifest and install guide",
-            "every selected module's manifest, guide, and functional sources",
-            "from the same repository and SHA",
-            "Use the pinned selected manifests and guides",
-            "not consulted for module setup",
-            "do not retrieve or install unselected functional assets or module data",
-            "all ODK-managed core target paths and their proposed contents or diffs",
-            "If a `source` record is present but incomplete or malformed",
-            "do not include unrelated project files",
-            "preserving unrelated settings and existing selections",
-            "source resolution",
-            "do not prepare a partial plan or write anything",
+            "valid published `source.release` tag",
+            "v`-prefixed semantic-version release tag",
+            "Missing, malformed, incomplete, unpublished, draft",
+            "Resolve that exact release tag to its commit as a transient snapshot",
+            "Retrieve every selected module manifest, guide, and functional source",
+            "same repository and resolved snapshot",
+            "Do not use the default branch",
+            "Do not persist the transient commit",
+            "stop and report the specific blocker before preparing a plan or writing anything",
+            "This fail-closed rule applies even when the selection is empty",
+            "Recheck that the recorded release and tag still resolve consistently",
         ):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, workflow)
 
-    def test_legacy_decline_and_core_conflict_stop_the_entire_refresh(self):
+    def test_no_commit_or_default_branch_legacy_fallback_remains(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         self.assertIn(
-            "If the legacy plan is declined, or a required core replacement is not approved",
+            "use a commit-based installation as a legacy fallback",
             workflow,
         )
-        self.assertIn(
-            "do not apply any of the core refresh or selected module installation",
-            workflow,
-        )
-        self.assertIn(
-            "leave existing core and module files and configuration unchanged and setup pending",
-            workflow,
-        )
-        self.assertIn("Before any legacy refresh or module write", workflow)
-        self.assertIn("separate replacement approval for each required core replacement", workflow)
-        self.assertIn("separate replacement approval for each conflicting target", workflow)
-        self.assertIn("leave all files for that module unchanged", workflow)
+        self.assertNotIn("legacy refresh", workflow)
+        self.assertNotIn("default-branch commit", workflow)
+        self.assertNotIn("core refresh", workflow)
         for path in (
             ".opendevkit/agents/readiness.md",
             ".opendevkit/agents/orchestrator.md",
@@ -276,24 +266,47 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 text = read(path)
-                self.assertRegex(
-                    text,
-                    r"(?:unapproved required core replacement|"
-                    r"required core replacement is unapproved)",
-                )
-                self.assertIn("core and module files and configuration unchanged", text)
-                self.assertIn("setup pending", text)
+                self.assertIn("source.release", text)
+                self.assertNotIn("legacy refresh", text)
+                self.assertNotIn("default-branch commit", text)
+                self.assertNotIn("core refresh", text)
+
+    def test_selection_approvals_and_data_operations_remain_bounded(self):
+        workflow = read(".opendevkit/workflows/readiness-refactor.md")
+        for requirement in (
+            "preserve `enabledModules`",
+            "ask only about the requested or unresolved module choices",
+            "one consolidated exact plan",
+            "separate explicit replacement decision for every conflicting module target",
+            "If replacement of any target in a module is declined",
+            "leave all files for that module unchanged",
+            "Do not write to, seed, repair, scan, or otherwise operate on module runtime-data roots",
+            "declared readiness workflows may perform their specified read-only health checks",
+            "Any module data operation requires its own applicable explicit choice and proposed-change approval",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, workflow)
+
+        for path in (
+            ".opendevkit/agents/readiness.md",
+            ".opendevkit/agents/orchestrator.md",
+            ".github/skills/odk-readiness-check/SKILL.md",
+        ):
+            with self.subTest(path=path):
+                text = read(path)
+                self.assertIn("approval", text)
+                self.assertIn("data operation", text)
 
     def test_preflight_exact_approval_and_module_atomic_conflict_decline(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         for requirement in (
-            "inspect every destination, including all core and module targets and configuration",
+            "inspect every destination, including all module targets and configuration",
             "stage validated proposed content without changing project targets",
             "exact conditional config changes and skipped targets",
             "obtains explicit approval of that exact plan",
-            "separate explicit replacement decision for every conflicting core and module target",
+            "separate explicit replacement decision for every conflicting module target",
             "before any target write",
-            "Recheck all destinations against the inspected state before applying",
+            "Recheck all destinations against the inspected state",
             "Recheck each target immediately before writing it",
             "leave all files for that module unchanged",
             "skip every target of that module, including nonconflicting ones",
@@ -313,18 +326,15 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
     def test_completed_state_and_partial_failure_are_documented(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         for requirement in (
-            "finish and verify every required core target before installing any selected module or recording",
-            "Only after the complete core refresh succeeds",
-            "do not record the new provenance",
             "verify each selected module's complete set of targets before enabling it",
             'only when the approved selection is complete, including `[]` for no modules',
             'keep setup `"pending"` and do not enable that module',
             "Preserve unrelated configuration, including other preferences",
             "A write failure can leave a partially written module",
             "do not claim the conflict-decline no-write guarantee applies to failures",
-            "do not claim the intended enabled-module, setup, or provenance state was recorded",
+            "do not claim the intended enabled-module or setup state was recorded",
             "exactly which files changed, which failed or were not attempted",
-            "actual configuration/provenance state",
+            "actual configuration/release state",
             "never use a success-shaped fallback",
             "module data operation",
         ):
@@ -338,8 +348,8 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
             with self.subTest(path=path):
                 text = read(path)
                 for phrase in ("every conflicting target", "before any write",
-                               "source.repository", "source.commit",
-                               "provenance", "failed", "pending"):
+                               "source.repository", "source.release",
+                               "release state", "failed", "pending"):
                     self.assertIn(phrase, text)
 
 

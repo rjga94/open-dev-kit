@@ -30,12 +30,37 @@ class ModuleManifestValidatorTests(unittest.TestCase):
                 "wiki": {"manifest": self.module_path, "installGuide": "install.md"}
             },
         }
+        self.inventory_path = ".opendevkit/agents/core-installation.json"
+        self.inventory = {
+            "schemaVersion": 1,
+            "files": [
+                {"id": "inventory", "source": self.inventory_path,
+                 "installAs": self.inventory_path, "host": "core", "kind": "metadata"},
+                {"id": "catalog", "source": self.catalog_path,
+                 "installAs": self.catalog_path, "host": "core", "kind": "metadata"},
+                {"id": "module-manifest", "source": self.module_path,
+                 "installAs": self.module_path, "host": "core", "kind": "metadata"},
+                {"id": "module-guide", "source": "install.md",
+                 "installAs": "install.md", "host": "core", "kind": "metadata"},
+                {"id": "core-adapter", "source": "source.md",
+                 "installAs": ".github/agents/odk.agent.md",
+                 "host": "github-copilot", "kind": "core"},
+            ],
+            "adapters": {
+                "github-copilot": {
+                    "agentProfiles": ["core-adapter"],
+                    "commands": [],
+                    "skills": [],
+                }
+            },
+        }
         self.module = {
             "schemaVersion": 1,
             "id": "wiki",
+            "runtimeDataRoots": [".opendevkit/wiki"],
             "files": [
                 {"id": "specialist", "source": "source.md",
-                 "installAs": ".opendevkit/wiki/specialist.md", "host": "core"},
+                 "installAs": ".opendevkit/modules/wiki/specialist.md", "host": "core"},
                 {"id": "profile", "source": "source.md",
                  "installAs": ".github/agents/wiki.agent.md", "host": "github-copilot"},
                 {"id": "skill", "source": "source.md",
@@ -64,6 +89,9 @@ class ModuleManifestValidatorTests(unittest.TestCase):
         (self.root / self.module_path).write_text(
             json.dumps(self.module), encoding="utf-8"
         )
+        (self.root / self.inventory_path).write_text(
+            json.dumps(self.inventory), encoding="utf-8"
+        )
 
     def errors(self):
         return validate_catalog(self.root)
@@ -71,7 +99,7 @@ class ModuleManifestValidatorTests(unittest.TestCase):
     def test_valid_readiness_workflow_reference(self):
         self.module["files"].append(
             {"id": "readiness-workflow", "source": "source.md",
-             "installAs": ".opendevkit/wiki/readiness.md", "host": "core"}
+             "installAs": ".opendevkit/modules/wiki/readiness.md", "host": "core"}
         )
         self.module["readinessWorkflow"] = "readiness-workflow"
         self.write_fixtures()
@@ -108,6 +136,66 @@ class ModuleManifestValidatorTests(unittest.TestCase):
         self.module["files"][1]["installAs"] = self.module["files"][0]["installAs"]
         self.write_fixtures()
         self.assertTrue(any("duplicate install target" in error for error in self.errors()))
+
+    def test_inventory_includes_metadata_and_host_adapters(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_duplicate_core_and_module_destinations_fail(self):
+        self.module["files"][1]["installAs"] = ".github/agents/odk.agent.md"
+        self.write_fixtures()
+        self.assertTrue(any("duplicate install target" in error for error in self.errors()))
+
+    def test_duplicate_core_destinations_fail(self):
+        self.inventory["files"][1]["installAs"] = self.inventory["files"][0]["installAs"]
+        self.write_fixtures()
+        self.assertTrue(any("duplicate install target" in error for error in self.errors()))
+
+    def test_unsafe_core_destination_fails(self):
+        self.inventory["files"][0]["installAs"] = "../outside.json"
+        self.write_fixtures()
+        self.assertTrue(any("installAs" in error and "path" in error
+                            for error in self.errors()))
+
+    def test_missing_core_source_fails(self):
+        self.inventory["files"][0]["source"] = "missing-inventory.json"
+        self.write_fixtures()
+        self.assertTrue(any("source does not exist" in error
+                            for error in self.errors()))
+
+    def test_module_functional_source_cannot_be_core_metadata(self):
+        self.module["files"][0]["source"] = self.module_path
+        self.write_fixtures()
+        self.assertTrue(any("must not be lightweight core metadata" in error
+                            for error in self.errors()))
+
+    def test_module_without_data_has_explicit_empty_roots(self):
+        self.module["runtimeDataRoots"] = []
+        self.write_fixtures()
+        self.assertEqual(self.errors(), [])
+
+    def test_missing_or_unsafe_data_roots_fail(self):
+        for value in (None, "wiki", ["../outside"], ["."], [".git/data"]):
+            with self.subTest(value=value):
+                if value is None:
+                    self.module.pop("runtimeDataRoots", None)
+                else:
+                    self.module["runtimeDataRoots"] = value
+                self.write_fixtures()
+                self.assertTrue(any("runtimeDataRoots" in error for error in self.errors()))
+
+    def test_managed_targets_cannot_overlap_data_roots(self):
+        for target in (".opendevkit/wiki", ".opendevkit/wiki/index.md", ".opendevkit"):
+            with self.subTest(target=target):
+                self.inventory["files"][4]["installAs"] = target
+                self.write_fixtures()
+                self.assertTrue(any("overlaps runtime data root" in error for error in self.errors()))
+
+    def test_symlink_alias_cannot_target_data_root(self):
+        (self.root / ".opendevkit/wiki").mkdir()
+        (self.root / "alias").symlink_to(self.root / ".opendevkit/wiki", target_is_directory=True)
+        self.module["files"][0]["installAs"] = "alias/index.md"
+        self.write_fixtures()
+        self.assertTrue(any("overlaps runtime data root" in error for error in self.errors()))
 
 
 if __name__ == "__main__":

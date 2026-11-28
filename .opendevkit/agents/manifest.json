@@ -15,12 +15,17 @@
       "copilotProfile": ".github/agents/odk-readiness.agent.md",
       "userInvocable": false,
       "tools": ["read", "search", "edit", "execute"],
-      "commands": ["odk-readiness-check"],
+      "commands": ["odk-readiness-check", "odk-update"],
       "skills": [
         {
           "name": "odk-readiness-check",
           "source": ".github/skills/odk-readiness-check/SKILL.md",
           "canonicalWorkflow": ".opendevkit/workflows/readiness-refactor.md"
+        },
+        {
+          "name": "odk-update",
+          "source": ".github/skills/odk-update/SKILL.md",
+          "canonicalWorkflow": ".opendevkit/workflows/update.md"
         }
       ]
     },
