@@ -39,6 +39,10 @@
     }
   ],
   "optionalModules": {
+    "browser-use": {
+      "manifest": ".opendevkit/modules/browser-use/manifest.json",
+      "installGuide": ".opendevkit/modules/browser-use/install.md"
+    },
     "wiki": {
       "manifest": ".opendevkit/modules/wiki/manifest.json",
       "installGuide": ".opendevkit/modules/wiki/install.md"

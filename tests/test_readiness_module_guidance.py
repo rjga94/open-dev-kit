@@ -194,6 +194,120 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         self.assertIn("Do not create or modify Wiki files until ODK presents that preview", seed)
         self.assertIn("Direct `/odk-wiki-seed` invocation retains its existing authorization behavior", seed)
 
+    def test_browser_readiness_is_read_only_and_reports_unverified_requirements(self):
+        manifest = json.loads(read(".opendevkit/modules/browser-use/manifest.json"))
+        declared = next(item for item in manifest["files"]
+                        if item["id"] == manifest["readinessWorkflow"])
+        self.assertEqual(declared["host"], "core")
+        self.assertEqual(declared["installAs"], declared["source"])
+        readiness = " ".join(read(declared["source"]).split())
+        for requirement in (
+            "Run only when browser-use is enabled",
+            "Do not launch or close a browser",
+            "start an MCP server",
+            "access browser profile contents",
+            "An absent preference is valid",
+            "malformed, unsupported, or unavailable explicit preferences",
+            "discovery errors rather than assuming a browser is absent",
+            "Node.js older than 20 as incompatible",
+            "check whether `getfacl` is available",
+            "ACL protection that cannot be established read-only as unverified",
+            "Report missing integrations",
+            "configuration secrets",
+            "cannot be established read-only as unverified",
+            "authorizes neither installation nor repair",
+            "requires its own applicable approval",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, readiness)
+        self.assertIn(declared["source"], read(".opendevkit/modules/browser-use/install.md"))
+
+    def test_browser_use_uses_generic_selection_dispatch_and_approvals(self):
+        catalog = json.loads(read(".opendevkit/agents/manifest.json"))
+        entry = catalog["optionalModules"]["browser-use"]
+        manifest = json.loads(read(entry["manifest"]))
+        readiness = next(item for item in manifest["files"]
+                         if item["id"] == manifest["readinessWorkflow"])
+        self.assertTrue((ROOT / readiness["installAs"]).is_file())
+        workflow = " ".join(read(".opendevkit/workflows/readiness-refactor.md").split())
+        for requirement in (
+            "Present modules one at a time in authoritative catalog order",
+            "Would you like to enable the `<module>` module?",
+            "only modules recorded as enabled",
+            "declined, unselected, skipped, or incompletely installed modules",
+            "only after every planned target has been successfully installed and verified and the module is enabled",
+            "Retrieve the declared workflow source from the exact recorded release",
+            "read and verify the installed workflow at its declared destination before invoking it",
+            "If the installed workflow is missing or cannot be verified, report the blocker and do not invoke it",
+            "Run the declared workflow for already-enabled modules",
+            "do not communicate with the user directly or authorize writes",
+            "explicit approval of that exact plan before any optional-module or configuration write",
+            "separate replacement approval for each conflicting target",
+            "data-changing operations require their own explicit choices and approvals",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, workflow)
+
+    def test_browser_selection_preserves_preferences_and_fails_closed(self):
+        workflow = " ".join(read(
+            ".opendevkit/modules/browser-use/core/workflows/browser-use.md"
+        ).split())
+        for requirement in (
+            "`preferences.browserUse.browser`",
+            'only supported value is `"chrome"`',
+            "An absent key means automatic selection",
+            "non-string browser value is a configuration error",
+            "explicit browser choice in the current request takes precedence",
+            "Check that the chosen browser is supported and installed",
+            "unsupported or unavailable",
+            "ask ODK to offer an available supported browser or installation of Chrome",
+            "do not silently fall back",
+            "installed default is supported, use it; otherwise use installed Chrome",
+            "no supported browser is installed",
+            "discovery fails or cannot distinguish an absent browser from an inspection error",
+            "Only an explicit choice creates or changes a preference",
+            "wait for the applicable explicit approval",
+            "preserving all unrelated configuration",
+            "Automatic selection never saves a preference",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, workflow)
+
+    def test_playwright_setup_requires_verification_and_separate_approvals(self):
+        setup = " ".join(read(
+            ".opendevkit/modules/browser-use/core/workflows/playwright-mcp-setup.md"
+        ).split())
+        for requirement in (
+            "Node.js 20 or newer and `npx`",
+            "Linux also requires `getfacl`",
+            "obtain separate approval for any installation",
+            "Offer prerequisite setup separately",
+            "available Playwright MCP tools",
+            "including workspace-root `.mcp.json`",
+            "actual name, publisher, source, transport, and settings",
+            "without exposing credentials",
+            "Reuse an existing integration without replacing its configuration only when",
+            "report it as unverified",
+            "do not silently replace an existing entry",
+            "`odkBrowserUse/*` server namespace",
+            "reuses that integration without changing its existing entry",
+            "does not launch a competing profile owner",
+            "`npx -y @playwright/mcp@latest`",
+            "not by itself a complete browser-use setup",
+            "complete config changes",
+            "report the blocker instead of presenting a guessed configuration as ready",
+            "ODK must present both verbatim before requesting approval",
+            "arbitrary-code capability",
+            "loopback Chrome CDP endpoint",
+            "explicit approval of the exact plan",
+            "separate replacement approval",
+            "declined replacement must not be changed",
+            "intended Copilot session",
+            "Report startup errors, missing tools, incompatible behavior, and unverified requirements",
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, setup)
+
     def test_core_readiness_entrypoints_have_no_wiki_specific_branches(self):
         for path in (
             ".opendevkit/workflows/readiness-refactor.md",

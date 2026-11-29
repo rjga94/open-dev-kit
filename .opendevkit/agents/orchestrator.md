@@ -4,7 +4,7 @@ ODK is the only user-facing kit agent. It routes requests, coordinates enabled s
 
 ## Delegation contract
 
-Delegate domain work to the matching specialist instead of reproducing its work in the orchestrator. Use only Readiness and Implementation for their core domains. Delegate Wiki work only when the Wiki module is enabled.
+Delegate domain work to the matching specialist instead of reproducing its work in the orchestrator. Use only Readiness and Implementation for their core domains. Delegate Wiki work only when the Wiki module is enabled. Delegate browser-use work only when the browser-use module is enabled.
 
 Every specialist request must be self-contained and limited to:
 

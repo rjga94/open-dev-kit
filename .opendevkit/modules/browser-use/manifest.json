@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "id": "browser-use",
+  "runtimeDataRoots": [],
+  "readinessWorkflow": "workflow-readiness",
+  "files": [
+    {
+      "id": "specialist",
+      "source": ".opendevkit/modules/browser-use/core/agent.core.md",
+      "installAs": ".opendevkit/modules/browser-use/core/agent.core.md",
+      "host": "core"
+    },
+    {
+      "id": "workflow-module",
+      "source": ".opendevkit/modules/browser-use/core/workflows/browser-use.md",
+      "installAs": ".opendevkit/modules/browser-use/core/workflows/browser-use.md",
+      "host": "core"
+    },
+    {
+      "id": "workflow-readiness",
+      "source": ".opendevkit/modules/browser-use/core/workflows/browser-use-readiness.md",
+      "installAs": ".opendevkit/modules/browser-use/core/workflows/browser-use-readiness.md",
+      "host": "core"
+    },
+    {
+      "id": "workflow-playwright-setup",
+      "source": ".opendevkit/modules/browser-use/core/workflows/playwright-mcp-setup.md",
+      "installAs": ".opendevkit/modules/browser-use/core/workflows/playwright-mcp-setup.md",
+      "host": "core"
+    },
+    {
+      "id": "coordination-lock",
+      "source": ".opendevkit/modules/browser-use/core/coordination-lock.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/coordination-lock.cjs",
+      "host": "core"
+    },
+    {
+      "id": "machine-storage",
+      "source": ".opendevkit/modules/browser-use/core/machine-storage.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/machine-storage.cjs",
+      "host": "core"
+    },
+    {
+      "id": "guarded-page",
+      "source": ".opendevkit/modules/browser-use/core/guarded-page.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/guarded-page.cjs",
+      "host": "core"
+    },
+    {
+      "id": "guarded-dispatch",
+      "source": ".opendevkit/modules/browser-use/core/guarded-dispatch.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/guarded-dispatch.cjs",
+      "host": "core"
+    },
+    {
+      "id": "mcp-client",
+      "source": ".opendevkit/modules/browser-use/core/mcp-client.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/mcp-client.cjs",
+      "host": "core"
+    },
+    {
+      "id": "playwright-service",
+      "source": ".opendevkit/modules/browser-use/core/playwright-service.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/playwright-service.cjs",
+      "host": "core"
+    },
+    {
+      "id": "ownership-state",
+      "source": ".opendevkit/modules/browser-use/core/ownership-state.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/ownership-state.cjs",
+      "host": "core"
+    },
+    {
+      "id": "project-operation",
+      "source": ".opendevkit/modules/browser-use/core/project-operation.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/project-operation.cjs",
+      "host": "core"
+    },
+    {
+      "id": "operation-worker",
+      "source": ".opendevkit/modules/browser-use/core/operation-worker.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/operation-worker.cjs",
+      "host": "core"
+    },
+    {
+      "id": "launch-worker",
+      "source": ".opendevkit/modules/browser-use/core/launch-worker.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/launch-worker.cjs",
+      "host": "core"
+    },
+    {
+      "id": "bridge-server",
+      "source": ".opendevkit/modules/browser-use/core/bridge-server.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/bridge-server.cjs",
+      "host": "core"
+    },
+    {
+      "id": "bridge-package",
+      "source": ".opendevkit/modules/browser-use/core/package.json",
+      "installAs": ".opendevkit/modules/browser-use/core/package.json",
+      "host": "core"
+    },
+    {
+      "id": "bridge-package-lock",
+      "source": ".opendevkit/modules/browser-use/core/package-lock.json",
+      "installAs": ".opendevkit/modules/browser-use/core/package-lock.json",
+      "host": "core"
+    },
+    {
+      "id": "chrome",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/browser.md",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/browser.md",
+      "host": "core"
+    },
+    {
+      "id": "chrome-identity",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/identity.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/identity.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-profile-lock",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/profile-lock.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/profile-lock.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-ensure-browser",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/ensure-browser.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/ensure-browser.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-cdp",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/cdp.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/cdp.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-open-task",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/open-task.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/open-task.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-popup-lineage",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/popup-lineage.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/popup-lineage.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-popup-observation",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/popup-observation.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/popup-observation.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-popup-observer-server",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/popup-observer-server.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/popup-observer-server.cjs",
+      "host": "core"
+    },
+    {
+      "id": "chrome-launch-popup-observer",
+      "source": ".opendevkit/modules/browser-use/browsers/chrome/launch-popup-observer.cjs",
+      "installAs": ".opendevkit/modules/browser-use/browsers/chrome/launch-popup-observer.cjs",
+      "host": "core"
+    },
+    {
+      "id": "popup-observer-client",
+      "source": ".opendevkit/modules/browser-use/core/popup-observer-client.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/popup-observer-client.cjs",
+      "host": "core"
+    },
+    {
+      "id": "observed-ownership",
+      "source": ".opendevkit/modules/browser-use/core/observed-ownership.cjs",
+      "installAs": ".opendevkit/modules/browser-use/core/observed-ownership.cjs",
+      "host": "core"
+    },
+    {
+      "id": "copilot-agent-profile",
+      "source": ".opendevkit/modules/browser-use/adapters/github-copilot/odk-browser-use.agent.md",
+      "installAs": ".github/agents/odk-browser-use.agent.md",
+      "host": "github-copilot"
+    }
+  ],
+  "adapters": {
+    "github-copilot": {
+      "agent": {
+        "id": "browser-use",
+        "name": "ODK Browser Use",
+        "specialistFile": "specialist",
+        "profileFile": "copilot-agent-profile",
+        "userInvocable": false,
+        "tools": ["read", "search", "execute", "odkBrowserUse/*"]
+      },
+      "commands": [],
+      "skills": []
+    }
+  }
+}

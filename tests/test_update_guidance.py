@@ -127,12 +127,15 @@ class UpdateGuidanceTests(unittest.TestCase):
     def test_rechecks_and_partial_failures_keep_release_record_last(self):
         for requirement in (
             "recheck every inspected destination and its parent/alias safety",
+            "Resolve both tags again at this point",
             "immediately before each write or deletion",
             "If detected before writes begin, stop with no writes",
             "If detected after writes have begun, stop affected work",
             "exact partial state",
             "Verify every non-configuration target file against the staged target-release bytes",
             "Only after all managed changes and these checks succeed",
+            "resolving the tag again after verification",
+            "recorded release from the project configuration",
             "update `source.release` to the selected tag as the final write",
             "If any write, deletion, verification, or final release-record write fails",
             "changed, failed, and unattempted paths",
@@ -154,6 +157,18 @@ class UpdateGuidanceTests(unittest.TestCase):
         ):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, self.normalized_workflow)
+
+    def test_browser_use_remains_optional_and_profile_is_not_a_managed_target(self):
+        catalog = json.loads(read(".opendevkit/agents/manifest.json"))
+        manifest = json.loads(read(catalog["optionalModules"]["browser-use"]["manifest"]))
+        destinations = [item["installAs"] for item in manifest["files"]]
+        self.assertEqual(manifest["runtimeDataRoots"], [])
+        self.assertTrue(all(path.startswith((".opendevkit/", ".github/")) for path in destinations))
+        guide = " ".join(read(".opendevkit/modules/browser-use/install.md").split())
+        self.assertIn("Module selection alone does not authorize browser profile data operations", guide)
+        self.assertIn("Do not install disabled modules or change module selection", self.normalized_workflow)
+        self.assertIn("including `enabledModules`, preferences, and `source.repository`",
+                      self.normalized_workflow)
 
 
 if __name__ == "__main__":

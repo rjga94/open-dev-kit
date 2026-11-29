@@ -65,6 +65,12 @@ Readiness identifies choices already answered by the user or established in proj
 
 After setup, process only modules recorded as enabled. For each enabled module, use the manifest from the recorded release resolved by the source rules below; when it declares the optional `readinessWorkflow` file ID, resolve that ID to its declared file and invoke the installed, verified workflow at its manifest-declared `installAs` destination. An enabled module without the optional declaration has no module-specific readiness dispatch. Do not load or invoke readiness workflows for declined, unselected, skipped, or incompletely installed modules. For a newly selected module, dispatch only after every planned target has been successfully installed and verified and the module is enabled. Run the declared workflow for already-enabled modules as well, without reopening module selection or installation questions.
 
+Retrieve the declared workflow source from the exact recorded release. After
+enablement, read and verify the installed workflow at its declared destination
+before invoking it; do not substitute the staged release source for that read.
+If the installed workflow is missing or cannot be verified, report the blocker
+and do not invoke it; any repair needs separate approval.
+
 Module-owned readiness workflows return findings and any unresolved, module-specific questions to ODK; they do not communicate with the user directly or authorize writes. ODK communicates their findings and asks only unresolved, evidence-based questions with bounded choices. Any module data operation requires its own applicable explicit choice and proposed-change approval; enabling or checking a module is not authorization to perform one.
 
 Resolve the source read-only before retrieving plan inputs. `.opendevkit/config.json` must contain a valid GitHub `source.repository` and a valid published `source.release` tag (a `v`-prefixed semantic-version release tag). Missing, malformed, incomplete, unpublished, draft, or otherwise invalid repository/release metadata is a blocker. Do not infer the source from `source.commit`, use a commit-based installation as a legacy fallback, or substitute another repository or release.

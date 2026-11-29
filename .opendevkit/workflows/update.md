@@ -141,6 +141,8 @@ published-release identities, and resolved snapshots; recheck every inspected
 destination and its parent/alias safety against the captured state. If
 anything changed or became unsafe, do not write; prepare and approve a revised
 complete plan. Keep the staged bytes tied to the verified target snapshot.
+Resolve both tags again at this point; a release listing or a snapshot retained
+from planning alone does not establish that the tags are unchanged.
 
 Apply only the approved staged plan. Recheck every target immediately before
 each write or deletion, including absent addition targets. A target that
@@ -155,10 +157,12 @@ until all managed-file changes are applied. Verify every non-configuration targe
 file against the staged target-release bytes, verify every planned removal is absent,
 verify unchanged `enabledModules` and unrelated configuration, and verify
 protected runtime data was not touched. Recheck the target release tag and
-snapshot. Only after all managed changes and these checks succeed, update
+snapshot by resolving the tag again after verification. Only after all
+managed changes and these checks succeed, update
 `source.release` to the selected tag as the final write. Preserve
 `source.repository` and all other config values. Read back and verify the
-recorded release. Do not write a commit hash as the installed version.
+recorded release from the project configuration, rather than relying on the
+write result. Do not write a commit hash as the installed version.
 
 If any write, deletion, verification, or final release-record write fails,
 stop and report the exact changed, failed, and unattempted paths, whether

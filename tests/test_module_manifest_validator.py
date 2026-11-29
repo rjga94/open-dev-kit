@@ -15,6 +15,23 @@ class ModuleManifestValidatorTests(unittest.TestCase):
     def test_current_catalog_is_valid(self):
         self.assertEqual(validate_catalog(ROOT), [])
 
+    def test_browser_use_metadata_installs_hidden_specialist(self):
+        catalog = json.loads((ROOT / ".opendevkit/agents/manifest.json").read_text())
+        entry = catalog["optionalModules"]["browser-use"]
+        manifest = json.loads((ROOT / entry["manifest"]).read_text())
+        inventory = json.loads((ROOT / ".opendevkit/agents/core-installation.json").read_text())
+        metadata_sources = {
+            item["source"] for item in inventory["files"] if item["kind"] == "metadata"
+        }
+        self.assertTrue({entry["manifest"], entry["installGuide"]} <= metadata_sources)
+        files = {item["id"]: item for item in manifest["files"]}
+        adapter = manifest["adapters"]["github-copilot"]["agent"]
+        self.assertFalse(adapter["userInvocable"])
+        self.assertEqual(files[adapter["profileFile"]]["installAs"],
+                         ".github/agents/odk-browser-use.agent.md")
+        self.assertTrue((ROOT / files["chrome"]["source"]).is_file())
+        self.assertIn("odkBrowserUse/*", adapter["tools"])
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)

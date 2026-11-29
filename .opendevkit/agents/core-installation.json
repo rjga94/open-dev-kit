@@ -72,6 +72,20 @@
       "kind": "core"
     },
     {
+      "id": "browser-use-module-manifest",
+      "source": ".opendevkit/modules/browser-use/manifest.json",
+      "installAs": ".opendevkit/modules/browser-use/manifest.json",
+      "host": "core",
+      "kind": "metadata"
+    },
+    {
+      "id": "browser-use-install-guide",
+      "source": ".opendevkit/modules/browser-use/install.md",
+      "installAs": ".opendevkit/modules/browser-use/install.md",
+      "host": "core",
+      "kind": "metadata"
+    },
+    {
       "id": "wiki-module-manifest",
       "source": ".opendevkit/modules/wiki/manifest.json",
       "installAs": ".opendevkit/modules/wiki/manifest.json",
