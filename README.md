@@ -5,7 +5,10 @@ implementation, OpenSpec workflows, and optional modules.
 
 ## What is included
 
-- **ODK orchestrator**: the main user-facing agent and delegation coordinator.
+- **ODK orchestrator**: the concise, collaborative user-facing agent and
+  delegation coordinator, offering goal-relevant ideas and raising
+  evidence-based material concerns while preserving existing workflow
+  approvals and specialist boundaries.
 - **Readiness specialist**: assesses project guidance and prepares approved
   updates for AI-assisted development.
 - **Implementation specialist**: carries out approved software changes.
