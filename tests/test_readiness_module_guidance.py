@@ -31,8 +31,20 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         self.assertIn("already answered by the user or established in project configuration", workflow)
         self.assertIn("do not infer an ambiguous answer", workflow)
         self.assertIn("without an extra interview", workflow)
-        self.assertIn("Would you like to enable the `<module>` module?", workflow)
+        self.assertIn(
+            "Would you like to install the `<module>` module in this project?",
+            workflow,
+        )
         self.assertIn("with “Yes” and “No” choices", workflow)
+        self.assertIn(
+            "Declining a module leaves it available in the release catalog",
+            workflow,
+        )
+        self.assertNotIn("Would you like to enable the `<module>` module?", workflow)
+        self.assertNotRegex(
+            workflow.lower(),
+            r"declin\w*.{0,100}(?:unavailable|removed from (?:the )?catalog|cannot be selected)",
+        )
         self.assertIn("immediately load only that selected module's", workflow)
         self.assertIn("before presenting the next module or preparing the plan", workflow)
         self.assertIn("one consolidated exact plan", workflow)
@@ -88,7 +100,8 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
     def test_core_readiness_declares_bounded_builtin_prompts(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         prompts = (
-            ("Would you like to enable the `<module>` module?", "“Yes” and “No” choices"),
+            ("Would you like to install the `<module>` module in this project?",
+             "“Yes” and “No” choices"),
             ("Enable Allow All approvals for this workspace?", "“Enable” and “Leave unchanged” choices"),
             ("Would you like me to prepare a project-scoped OpenSpec setup plan for this workspace?",
              "“Yes” / “No”"),
@@ -114,15 +127,15 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, workflow)
 
-    def test_generic_readiness_dispatch_is_enabled_only_and_after_success(self):
+    def test_generic_readiness_dispatch_is_installed_only_and_after_success(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
-        dispatch = workflow.split("## Enabled-module readiness dispatch", 1)[1]
+        dispatch = workflow.split("## Installed-module readiness dispatch", 1)[1]
         for requirement in (
             "`readinessWorkflow` file ID",
             "resolve that ID to its declared file",
-            "only modules recorded as enabled",
-            "after every planned target has been successfully installed and verified and the module is enabled",
-            "already-enabled modules",
+            "only modules recorded in `installedModules`",
+            "after every planned target has been successfully installed and verified and the module is recorded in `installedModules`",
+            "already-installed modules",
             "declined, unselected, skipped, or incompletely installed modules",
             "without the optional declaration",
             "do not communicate with the user directly or authorize writes",
@@ -142,7 +155,7 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
             with self.subTest(path=path):
                 text = read(path)
                 self.assertIn("readinessWorkflow", text)
-                self.assertIn("already-enabled modules", text)
+                self.assertIn("already-installed modules", text)
                 self.assertIn("incompletely installed", text)
 
     def test_wiki_readiness_is_manifest_declared_and_module_owned(self):
@@ -159,7 +172,7 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
 
         readiness = " ".join(read(declared_file["source"]).split())
         for requirement in (
-            "only when the Wiki module is enabled",
+            'only when `"wiki"` is recorded in `installedModules`',
             "without changing files",
             "canonical OKF",
             "source provenance",
@@ -202,7 +215,7 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         self.assertEqual(declared["installAs"], declared["source"])
         readiness = " ".join(read(declared["source"]).split())
         for requirement in (
-            "Run only when browser-use is enabled",
+            'Run only when `"browser-use"` is recorded in `installedModules`',
             "Do not launch or close a browser",
             "start an MCP server",
             "access browser profile contents",
@@ -232,14 +245,14 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         workflow = " ".join(read(".opendevkit/workflows/readiness-refactor.md").split())
         for requirement in (
             "Present modules one at a time in authoritative catalog order",
-            "Would you like to enable the `<module>` module?",
-            "only modules recorded as enabled",
+            "Would you like to install the `<module>` module in this project?",
+            "only modules recorded in `installedModules`",
             "declined, unselected, skipped, or incompletely installed modules",
-            "only after every planned target has been successfully installed and verified and the module is enabled",
+            "only after every planned target has been successfully installed and verified and the module is recorded in `installedModules`",
             "Retrieve the declared workflow source from the exact recorded release",
-            "read and verify the installed workflow at its declared destination before invoking it",
+            "read and verify the workflow at its declared destination before invoking it",
             "If the installed workflow is missing or cannot be verified, report the blocker and do not invoke it",
-            "Run the declared workflow for already-enabled modules",
+            "Run the declared workflow for already-installed modules",
             "do not communicate with the user directly or authorize writes",
             "explicit approval of that exact plan before any optional-module or configuration write",
             "separate replacement approval for each conflicting target",
@@ -388,7 +401,7 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
     def test_selection_approvals_and_data_operations_remain_bounded(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         for requirement in (
-            "preserve `enabledModules`",
+            "preserve the current project's `installedModules`",
             "ask only about the requested or unresolved module choices",
             "one consolidated exact plan",
             "separate explicit replacement decision for every conflicting module target",
@@ -400,6 +413,62 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
         ):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, workflow)
+
+    def test_empty_selection_remains_configured_and_catalog_supports_later_change(self):
+        workflow = read(".opendevkit/workflows/readiness-refactor.md")
+        catalog = json.loads(read(".opendevkit/agents/manifest.json"))
+        self.assertTrue(catalog["optionalModules"])
+        self.assertIn("`installedModules: []`", workflow)
+        self.assertIn("release catalog remains available", workflow)
+        self.assertIn(
+            "only if setup is pending or the user explicitly requests module changes",
+            workflow,
+        )
+        self.assertIn(
+            "Declining a module leaves it available in the release catalog",
+            workflow,
+        )
+        self.assertNotIn("enabledModules", read(".opendevkit/config.json"))
+
+    def test_missing_or_invalid_installed_selection_fails_without_legacy_fallback(self):
+        for path in (
+            ".opendevkit/workflows/readiness-refactor.md",
+            ".opendevkit/agents/readiness.md",
+            ".opendevkit/agents/orchestrator.md",
+            ".github/skills/odk-readiness-check/SKILL.md",
+            ".opendevkit/workflows/update.md",
+        ):
+            with self.subTest(path=path):
+                text = " ".join(read(path).split())
+                self.assertIn("installedModules", text)
+                self.assertIn("configuration error", text)
+                if path == ".opendevkit/workflows/update.md":
+                    self.assertIn("field is missing or has an invalid shape", text)
+                    self.assertIn("former `enabledModules` field", text)
+                    self.assertIn("stop the update before release discovery", text)
+                else:
+                    self.assertIn("missing or invalid", text)
+                    self.assertIn("fall back to `enabledModules`", text)
+        config = json.loads(read(".opendevkit/config.json"))
+        self.assertEqual(config["installedModules"], [])
+        self.assertNotIn("enabledModules", config)
+
+    def test_copilot_harness_covers_valid_empty_missing_and_invalid_selections(self):
+        harness = read("tests/copilot-workflow-harness.mjs")
+        for scenario in (
+            "readiness-missing-selection",
+            "readiness-invalid-selection",
+            "update-missing-selection",
+            "update-invalid-selection",
+            "dispatch-declined",
+        ):
+            with self.subTest(scenario=scenario):
+                self.assertIn(scenario, harness)
+        self.assertIn('installedModules: "browser-use"', harness)
+        self.assertIn("Array.isArray(value)", harness)
+        self.assertIn("config.installedModules", harness)
+        self.assertNotIn("config.enabledModules", harness)
+        self.assertIn("An approved empty module selection was not recorded as configured", harness)
 
         for path in (
             ".opendevkit/agents/readiness.md",
@@ -440,13 +509,13 @@ class ReadinessModuleGuidanceTests(unittest.TestCase):
     def test_completed_state_and_partial_failure_are_documented(self):
         workflow = read(".opendevkit/workflows/readiness-refactor.md")
         for requirement in (
-            "verify each selected module's complete set of targets before enabling it",
+            "verify each selected module's complete set of targets before recording it",
             'only when the approved selection is complete, including `[]` for no modules',
-            'keep setup `"pending"` and do not enable that module',
+            'keep setup `"pending"` and do not record that module',
             "Preserve unrelated configuration, including other preferences",
             "A write failure can leave a partially written module",
             "do not claim the conflict-decline no-write guarantee applies to failures",
-            "do not claim the intended enabled-module or setup state was recorded",
+            "do not claim the intended installed-module or setup state was recorded",
             "exactly which files changed, which failed or were not attempted",
             "actual configuration/release state",
             "never use a success-shaped fallback",

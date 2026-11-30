@@ -1,6 +1,6 @@
 # Browser-use readiness
 
-Run only when browser-use is enabled and core Readiness dispatches this
+Run only when `"browser-use"` is recorded in `installedModules` and core Readiness dispatches this
 manifest-declared workflow. Return findings and unresolved choices to ODK;
 do not communicate with the user directly.
 

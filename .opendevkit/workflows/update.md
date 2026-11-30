@@ -1,10 +1,19 @@
 # Whole-installation update
 
 This is the canonical workflow for `/odk-update`. It updates ODK core and all
-currently enabled modules as one release-aligned installation. It is
+currently installed modules as one release-aligned installation. It is
 agent-followed guidance, not an executable installer or package manager.
 Command invocation starts discovery and planning only; it is not permission to
 write.
+
+## Validate required module selection
+
+Before release discovery, read `.opendevkit/config.json` and require
+`installedModules` to be a present, unique list of string module IDs. An empty
+list is valid. If the field is missing or has an invalid shape, report a
+configuration error and stop the update before release discovery, module
+readiness inspection, planning, or writes. Do not assume an empty list, parse
+or consult the former `enabledModules` field, or automatically migrate it.
 
 ## Resolve the release
 
@@ -37,8 +46,12 @@ commit. Report the exact blocker.
 
 ## Establish complete ownership and protected data
 
-Read `enabledModules` without changing it. It must be a valid list of module
-IDs. For each of the installed (old) and selected (new) releases:
+Use the validated `installedModules` selection without changing it. After
+loading the authoritative catalog from the installed release, require every
+recorded ID to be present in that catalog; unknown IDs are a configuration
+error, not an empty or reduced selection. The breaking rename has no automatic
+migration or compatibility fallback.
+For each of the installed (old) and selected (new) releases:
 
 - Validate the complete core installation inventory, adapter declarations,
   catalog, and source-to-destination mappings. Require safe canonical
@@ -47,7 +60,7 @@ IDs. For each of the installed (old) and selected (new) releases:
   paths against the target project; reject traversal, absolute paths,
   control characters, `.git` paths, symlink escapes, aliases, ambiguous
   case/normalization collisions, and unsafe or non-directory parent paths.
-- Load every catalog-referenced module manifest, not just enabled modules.
+- Load every catalog-referenced module manifest, not just installed modules.
   Every manifest must have a valid `runtimeDataRoots` array (an empty array
   means none). Validate every declaration, including roots from disabled,
   added, removed, and otherwise unselected modules in both releases. Missing,
@@ -57,15 +70,15 @@ IDs. For each of the installed (old) and selected (new) releases:
   of any protected root. Resolve existing symlinks and aliases when checking
   overlap; do not read, write, move, or delete module runtime data.
 - For managed destinations, use each release's core inventory plus the
-  manifests of modules in the unchanged `enabledModules` selection. Require
-  every enabled module to exist and have all required manifests and sources
-  in both releases. An enabled module missing from either release is a
+  manifests of modules in the unchanged `installedModules` selection. Require
+  every installed module to exist and have all required manifests and sources
+  in both releases. An installed module missing from either release is a
   blocker before planning writes. Do not install disabled modules or change
   module selection.
 
 The old release's complete managed destination set is the ownership baseline;
 the new release's set is the desired installation. Include core files,
-metadata, host adapter files outside module directories, and enabled-module
+metadata, host adapter files outside module directories, and installed-module
 files. A destination in the new set that already exists but was not in the
 old owned set is an unowned collision and blocks the update; never assume
 ownership or overwrite it. Validate source and destination mappings from
@@ -93,7 +106,7 @@ Treat the inventory's `configuration` entry separately: its installed content
 is project-specific and is not compared with or replaced by the release's
 default configuration. Stage and validate all other target-release content and
 the exact configuration merge before proposing a plan. Preserve all unrelated project files and all
-unrelated configuration, including `enabledModules`, preferences, and
+unrelated configuration, including `installedModules`, preferences, and
 `source.repository`; change only `source.release` to the selected tag. Do not
 blindly replace `.opendevkit/config.json`. Do not stage operations on runtime
 data roots.
@@ -155,7 +168,7 @@ atomicity or silently roll back.
 Write approved additions, replacements, and removals, preserving configuration
 until all managed-file changes are applied. Verify every non-configuration target
 file against the staged target-release bytes, verify every planned removal is absent,
-verify unchanged `enabledModules` and unrelated configuration, and verify
+verify unchanged `installedModules` and unrelated configuration, and verify
 protected runtime data was not touched. Recheck the target release tag and
 snapshot by resolving the tag again after verification. Only after all
 managed changes and these checks succeed, update

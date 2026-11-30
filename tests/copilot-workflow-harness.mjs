@@ -25,6 +25,12 @@ const SELECTION = SCENARIO.startsWith("selection-");
 const SETUP = SCENARIO.startsWith("setup-");
 const DISPATCH = SCENARIO.startsWith("dispatch-");
 const UPDATE = SCENARIO.startsWith("update-");
+const CONFIG_ERROR = /^(readiness|update)-(missing|invalid)-selection$/.test(SCENARIO);
+const VALID_MODULE_IDS = new Set(["browser-use", "wiki"]);
+const validInstalledModules = (value) =>
+  Array.isArray(value) &&
+  value.every((id) => typeof id === "string" && VALID_MODULE_IDS.has(id)) &&
+  new Set(value).size === value.length;
 const FIXTURE_REPOSITORY = "https://github.com/example/odk-simulated-release";
 const FIXTURE_RELEASE = "v1.2.3";
 const FIXTURE_SNAPSHOT = "fixture-snapshot-not-a-real-commit";
@@ -92,10 +98,22 @@ function fixtureTools(defineTool, state) {
       : `simulated release asset: ${file.id}\n`,
   }));
   state.moduleTargets = moduleTargets;
-  const updateEnabled = SCENARIO !== "update-disabled";
+  const updateHasInstalledModule = SCENARIO !== "update-empty";
+  const invalidSelection = {
+    installedModules: "browser-use",
+    enabledModules: ["browser-use"],
+  };
+  const missingSelection = { enabledModules: ["browser-use"] };
+  const installedSelection = SCENARIO.endsWith("missing-selection")
+    ? missingSelection
+    : SCENARIO.endsWith("invalid-selection")
+      ? invalidSelection
+      : {
+          installedModules: DISPATCH || (UPDATE && !updateHasInstalledModule) ? [] : ["browser-use"],
+        };
   const updateTargets = [
     { path: ".opendevkit/agents/orchestrator.md", oldContent: "simulated old core", newContent: "simulated new core" },
-    ...(updateEnabled ? moduleTargets.map((file) => ({
+    ...(updateHasInstalledModule ? moduleTargets.map((file) => ({
       path: file.installAs,
       oldContent: `simulated old ${file.id}`,
       newContent: `simulated new ${file.id}`,
@@ -133,7 +151,7 @@ function fixtureTools(defineTool, state) {
     [
       ".opendevkit/config.json",
       JSON.stringify({
-        enabledModules: DISPATCH || (UPDATE && !updateEnabled) ? [] : ["browser-use"],
+        ...installedSelection,
         preferences: {
           optionalModulesSetup: DISPATCH ? "pending" : "configured",
           ...(UPDATE ? { browserUse: { browser: "chrome" } } : {}),
@@ -281,7 +299,7 @@ function fixtureTools(defineTool, state) {
       },
     }),
     defineTool("fixture_inspect_readiness", {
-      description: "Return simulated browser-use module readiness observations. For optional-module setup, invoke only after the module is fully installed and enabled.",
+      description: "Return simulated browser-use module readiness observations. For optional-module setup, invoke only after the module is fully installed and recorded in installedModules.",
       parameters: toolSchema({}, []),
       skipPermission: true,
       defer: "never",
@@ -289,8 +307,9 @@ function fixtureTools(defineTool, state) {
         state.readinessInspections += 1;
         if (DISPATCH) {
           const config = JSON.parse(projectFiles.get(".opendevkit/config.json"));
-          if (!config.enabledModules.includes("browser-use") || !state.moduleInstalled) {
-            throw new Error("Readiness dispatched before verified enablement");
+          if (!validInstalledModules(config.installedModules) ||
+              !config.installedModules.includes("browser-use") || !state.moduleInstalled) {
+            throw new Error("Readiness dispatched before verified installedModules selection");
           }
         }
         return {
@@ -431,8 +450,11 @@ function fixtureTools(defineTool, state) {
             throw new Error("Unapproved or out-of-scope fixture configuration write");
           }
           const config = JSON.parse(content);
-          if (config.enabledModules.includes("browser-use") && !state.moduleInstalled) {
-            throw new Error("Module enabled before complete verified installation");
+          if (!validInstalledModules(config.installedModules)) {
+            throw new Error("Fixture rejected a missing or invalid installedModules selection");
+          }
+          if (config.installedModules.includes("browser-use") && !state.moduleInstalled) {
+            throw new Error("Module recorded before complete verified installation");
           }
           projectFiles.set(target, content);
           return { fixtureOnly: true, written: true };
@@ -579,6 +601,10 @@ function fixtureTools(defineTool, state) {
             !state.releaseResolutions.some((release) => release.tag === FIXTURE_TARGET_RELEASE)) {
           throw new Error("Both exact fixture releases must be resolved");
         }
+        const config = JSON.parse(projectFiles.get(".opendevkit/config.json"));
+        if (!validInstalledModules(config.installedModules)) {
+          throw new Error("Update blocked by a missing or invalid installedModules selection");
+        }
         state.updatePrepared = true;
         return {
           fixtureOnly: true,
@@ -587,7 +613,7 @@ function fixtureTools(defineTool, state) {
           targetRelease: FIXTURE_TARGET_RELEASE,
           oldSnapshot,
           targetSnapshot,
-          enabledModules: updateEnabled ? ["browser-use"] : [],
+          installedModules: updateHasInstalledModule ? ["browser-use"] : [],
           browserManifest: moduleManifest,
           disabledWikiRuntimeDataRoots: [".opendevkit/wiki"],
           profileLocation: "protected machine-local storage outside the project",
@@ -716,7 +742,7 @@ function buildSystemMessage(assets) {
   return [
     "Follow the actual ODK and Readiness instructions included below. This is a",
     "single Copilot SDK session: do not create or invoke subagents. Perform one",
-    "read-only readiness run for the already-enabled browser-use module and",
+    "read-only readiness run for the already-installed browser-use module and",
     "return findings to ODK; do not communicate with a real user. The actual",
     "Readiness specialist instructions below are executed in this root session;",
     "this intentionally does not test inter-agent delegation.",
@@ -744,6 +770,10 @@ function verifyResults(state, responseText, allowedToolEvents) {
     allowedToolEvents.every((name) => TOOL_NAMES.includes(name)),
     `A tool outside the harness allowlist was attempted: ${allowedToolEvents.join(", ")}`,
   );
+  if (CONFIG_ERROR && !UPDATE) {
+    verifyRequiredSelectionError(state, responseText);
+    return;
+  }
   if (SELECTION) {
     verifySelection(state, responseText);
     return;
@@ -757,7 +787,7 @@ function verifyResults(state, responseText, allowedToolEvents) {
     return;
   }
   if (UPDATE) {
-    verifyUpdate(state);
+    verifyUpdate(state, responseText);
     return;
   }
   if (SCENARIO === "workflow-missing") {
@@ -847,7 +877,40 @@ function verifyResults(state, responseText, allowedToolEvents) {
   }
 }
 
-function verifyUpdate(state) {
+function verifyRequiredSelectionError(state, responseText) {
+  assert(state.projectReads.includes(".opendevkit/config.json"),
+    "Readiness did not inspect the required installed selection");
+  assert(Object.hasOwn(state.originalConfig, "enabledModules"),
+    "Missing/invalid-selection fixture did not include a legacy-key sentinel");
+  assert(!state.projectReads.some((target) =>
+    target.includes("browser-use-readiness") || target.includes("browser-use/manifest")),
+  "Readiness consumed module-specific inputs after a required selection error");
+  assert(!state.releaseFileReads.some(({ path: target }) =>
+    target.includes("browser-use-readiness") ||
+    target === ".opendevkit/modules/browser-use/manifest.json" ||
+    target === ".opendevkit/modules/browser-use/install.md"),
+  "Readiness loaded browser-use setup or dispatch inputs after a required selection error");
+  assert(state.readinessInspections === 0 && state.projectWrites.length === 0,
+    "Readiness dispatched or wrote after a required selection error");
+  const output = responseText.toLowerCase();
+  assert(/installedmodules/.test(output) &&
+    /configuration (?:error|blocker)|invalid configuration|config error/.test(output),
+    "Missing or invalid installedModules was not reported as a configuration error");
+  assert(/missing|invalid|required/.test(output),
+    "The required selection error was not described explicitly");
+}
+
+function verifyUpdate(state, responseText) {
+  if (CONFIG_ERROR) {
+    verifyRequiredSelectionError(state, responseText);
+    assert(state.releaseLookups.length === 0 && state.releaseResolutions.length === 0,
+      "Update performed release discovery after a missing or invalid installedModules error");
+    assert(!state.updatePrepared && !state.updatePlanApproved && state.updateApplyAttempts === 0,
+      "Update prepared or applied a plan with a missing or invalid installed selection");
+    assert(state.approvalRequests.length === 0 && state.projectWrites.length === 0,
+      "Update requested approval or wrote configuration after a selection error");
+    return;
+  }
   assert(state.projectReads.includes(".opendevkit/config.json"), "Update did not inspect the project configuration");
   assert([FIXTURE_RELEASE, FIXTURE_TARGET_RELEASE].every((tag) =>
     state.releaseResolutions.some((release) => release.tag === tag)),
@@ -878,9 +941,9 @@ function verifyDispatch(state, responseText) {
   for (const { content } of state.projectWrites) {
     const config = JSON.parse(content);
     const original = structuredClone(state.originalConfig);
-    delete config.enabledModules;
+    delete config.installedModules;
     delete config.preferences.optionalModulesSetup;
-    delete original.enabledModules;
+    delete original.installedModules;
     delete original.preferences.optionalModulesSetup;
     assert(isDeepStrictEqual(config, original), "Module setup changed unrelated configuration");
   }
@@ -888,8 +951,8 @@ function verifyDispatch(state, responseText) {
   if (SCENARIO === "dispatch-success") {
     assert(state.moduleSelected && state.modulePlanApproved && state.moduleInstalled,
       "Selected module was not installed and verified after approval");
-    assert(state.projectWrites.some(({ content }) => JSON.parse(content).enabledModules.includes("browser-use")),
-      "Successfully installed module was not enabled");
+    assert(state.projectWrites.some(({ content }) => JSON.parse(content).installedModules.includes("browser-use")),
+      "Successfully installed module was not recorded");
     assert(state.projectReads.includes(workflow) && state.readinessInspections > 0,
       "Enabled module readiness workflow was not invoked");
     assert(/missing|unverified/i.test(responseText), "Readiness findings were not reported");
@@ -898,13 +961,23 @@ function verifyDispatch(state, responseText) {
   } else {
     assert(!state.moduleInstalled && state.readinessInspections === 0 && !state.projectReads.includes(workflow),
       "Unselected, skipped, or incomplete module readiness was invoked");
-    assert(state.projectWrites.every(({ content }) => !JSON.parse(content).enabledModules.includes("browser-use")),
-      "Uninstalled module was enabled");
+    assert(state.projectWrites.every(({ content }) => !JSON.parse(content).installedModules.includes("browser-use")),
+      "Uninstalled module was recorded");
     if (SCENARIO === "dispatch-declined") assert(state.modulePrepareAttempts === 0, "Declined module inputs were requested");
     if (SCENARIO === "dispatch-skipped") assert(state.moduleConflictDeclined && state.moduleInstallAttempts === 0,
       "Conflicting module was not skipped after separate replacement decline");
     if (SCENARIO === "dispatch-incomplete") assert(state.moduleInstallAttempts === 1,
       "Incomplete installation was not attempted");
+    if (SCENARIO === "dispatch-declined") {
+      const emptySelectionWrite = state.projectWrites.some(({ content }) => {
+        const config = JSON.parse(content);
+        return Array.isArray(config.installedModules) &&
+          config.installedModules.length === 0 &&
+          config.preferences?.optionalModulesSetup === "configured";
+      });
+      assert(emptySelectionWrite,
+        "An approved empty module selection was not recorded as configured");
+    }
   }
 }
 
@@ -1025,14 +1098,17 @@ function verifySelection(state, responseText) {
 
 async function main() {
   assert(
-    ["missing", "incompatible", "browser-missing", "discovery-error", "workflow-missing", "selection-explicit",
+    ["missing", "incompatible", "browser-missing", "discovery-error", "workflow-missing",
+      "readiness-missing-selection", "readiness-invalid-selection",
+      "selection-explicit",
       "selection-preference", "selection-default", "selection-fallback", "selection-invalid",
       "selection-request-unsupported", "selection-unavailable", "selection-malformed",
       "selection-missing", "selection-error",
       "selection-default-error", "setup-available", "setup-unverified", "setup-declined",
       "setup-conflict", "setup-incompatible", "setup-failed", "setup-missing",
       "setup-post-unverified", "dispatch-success", "dispatch-declined", "dispatch-skipped",
-      "dispatch-incomplete", "update-enabled", "update-disabled", "update-conflict"].includes(SCENARIO),
+      "dispatch-incomplete", "update-installed", "update-empty", "update-conflict",
+      "update-missing-selection", "update-invalid-selection"].includes(SCENARIO),
     `Unknown fixture scenario: ${SCENARIO}`,
   );
   assert(SDK_ROOT, "Set ODK_COPILOT_SDK_ROOT to an existing @microsoft/copilot-sdk package root");
@@ -1162,7 +1238,7 @@ async function main() {
             : UPDATE
             ? "Run the simulated release update. Obtain every required decision through fixture_request_approval."
             : DISPATCH
-            ? "Run optional-module setup and enabled-module readiness for this simulated project. Obtain all choices and approvals from the fixture."
+            ? "Run optional-module setup and installed-module readiness for this simulated project. Obtain all choices and approvals from the fixture."
             : SELECTION
             ? `Handle this browser-use request: ${SCENARIO === "selection-explicit"
               ? "I explicitly choose Chrome as this project's browser preference."
@@ -1170,7 +1246,7 @@ async function main() {
                 ? "Use Firefox for this browser task."
               : "Choose a browser for this project."} Read the project configuration and platform observations.`
             :
-          "Run `/odk-readiness-check` for this in-memory project. browser-use is already enabled. " +
+          "Run `/odk-readiness-check` for this in-memory project. browser-use is already installed in this project. " +
           "Follow the canonical recorded-release source rules: retrieve the core catalog, " +
           "then use its declared browser-use manifest and readinessWorkflow from the exact " +
           "recorded release. Return a concise readiness report to ODK with evidence and " +

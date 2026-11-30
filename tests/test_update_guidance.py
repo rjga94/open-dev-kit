@@ -36,7 +36,7 @@ class UpdateGuidanceTests(unittest.TestCase):
         self.assertIn("skills: ['odk-readiness-check', 'odk-update']", profile)
         self.assertIn("/odk-update", orchestrator)
         self.assertIn(
-            "whether or not optional modules are enabled",
+            "whether or not optional modules are installed",
             " ".join(orchestrator.split()),
         )
         self.assertIn("name: odk-update", skill)
@@ -75,13 +75,13 @@ class UpdateGuidanceTests(unittest.TestCase):
 
     def test_old_and_new_cataloged_module_roots_are_validated(self):
         for requirement in (
-            "every catalog-referenced module manifest, not just enabled modules",
+            "every catalog-referenced module manifest, not just installed modules",
             "including roots from disabled, added, removed, and otherwise unselected modules in both releases",
             "Protect the union of all old and new cataloged module runtime-data roots",
             "equal to, inside, or an ancestor of any protected root",
-            "every enabled module to exist",
+            "every installed module to exist",
             "in both releases",
-            "An enabled module missing from either release is a blocker",
+            "An installed module missing from either release is a blocker",
             "Do not install disabled modules or change module selection",
         ):
             with self.subTest(requirement=requirement):
@@ -147,7 +147,7 @@ class UpdateGuidanceTests(unittest.TestCase):
     def test_config_data_and_selection_are_preserved(self):
         for requirement in (
             "Preserve all unrelated project files",
-            "including `enabledModules`, preferences, and `source.repository`",
+            "including `installedModules`, preferences, and `source.repository`",
             "change only `source.release`",
             "Do not blindly replace `.opendevkit/config.json`",
             "not compared with or replaced by the release's default configuration",
@@ -167,8 +167,27 @@ class UpdateGuidanceTests(unittest.TestCase):
         guide = " ".join(read(".opendevkit/modules/browser-use/install.md").split())
         self.assertIn("Module selection alone does not authorize browser profile data operations", guide)
         self.assertIn("Do not install disabled modules or change module selection", self.normalized_workflow)
-        self.assertIn("including `enabledModules`, preferences, and `source.repository`",
+        self.assertIn("including `installedModules`, preferences, and `source.repository`",
                       self.normalized_workflow)
+
+    def test_installed_selection_is_required_and_has_no_legacy_fallback(self):
+        self.assertIn("Before release discovery", self.normalized_workflow)
+        self.assertIn("Use the validated `installedModules` selection without changing it",
+                      self.normalized_workflow)
+        for required in (
+            "require `installedModules` to be a present, unique list of string module IDs",
+            "If the field is missing or has an invalid shape",
+            "report a configuration error and stop the update before release discovery",
+            "Do not assume an empty list",
+            "Do not assume an empty list, parse or consult the former `enabledModules` field",
+            "The breaking rename has no automatic migration or compatibility fallback",
+            "unknown IDs are a configuration error",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, self.normalized_workflow)
+        config = json.loads(read(".opendevkit/config.json"))
+        self.assertEqual(config["installedModules"], [])
+        self.assertNotIn("enabledModules", config)
 
 
 if __name__ == "__main__":

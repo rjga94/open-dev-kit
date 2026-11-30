@@ -2,8 +2,8 @@
 
 This is the canonical, pre-install entry point for installing the ODK core kit
 from published GitHub releases. Installation does not require an ODK agent or
-skill to be installed already. ODK is installed as core only; optional modules
-remain disabled until separately selected in Readiness.
+skill to be installed already. ODK is installed as core only; optional-module
+functional files are installed separately in the current project through Readiness.
 
 ## Select a published release
 
@@ -81,20 +81,28 @@ as safe, unique project-relative paths and ensure they are not functional
 module asset sources or destinations. Metadata is included for later setup,
 not module activation.
 
+The published release catalog remains complete regardless of a project's
+selection. Core bootstrap installs this catalog and its lightweight manifests
+and guides; `/odk-readiness-check` later installs selected functional module
+files into the current project. Declining a module does not remove it from the
+catalog or future setup choices.
+
 For every cataloged module, require a valid `runtimeDataRoots` array in its
 manifest; an empty array explicitly means no runtime data. Protect all
 declared roots: no installation destination may equal, be inside, or be an
 ancestor of a protected root. Check resolved paths too, including symlinks,
 and stop on unsafe paths, overlap, missing declarations, or invalid
 manifests. Never copy, delete, initialize, or otherwise modify runtime data
-(including `.opendevkit/wiki/`), whether or not its module is enabled.
+(including `.opendevkit/wiki/`), whether or not its module is selected for
+installation.
 
 Install the inventory-declared ODK core agents, core configuration, core
 guidance, adapter profiles/skills, catalog, core inventory, and lightweight
 module manifests and guides. Do not install optional agents, skills,
 workflows, standards, templates, functional assets, or module data. Do not
-ask which optional modules to enable. Do not delete or change pre-existing
-optional files or module data. Optional setup is handled later by
+ask which optional modules to install. Do not delete or change pre-existing
+optional files or module data. Project-local optional-module installation is
+handled later by
 `/odk-readiness-check`.
 
 ## Preflight every destination before writing
@@ -108,7 +116,7 @@ making any change. Inspect every destination in the target project:
 - Any other existing core destination is a conflict. Collect every
   conflicting path and stop before writing any destination.
 - For an existing `.opendevkit/config.json`, parse the JSON and plan a
-  non-destructive merge: preserve all existing settings, enabled-module
+  non-destructive merge: preserve all existing settings, installed-module
   selections, preferences, and approval-related values; add
   `preferences.optionalModulesSetup: "pending"` only if absent. Record the
   source under `source.repository` (the supplied repository URL without a
@@ -140,7 +148,7 @@ release `v1.2.3`, this existing config:
 
 ```json
 {
-  "enabledModules": ["example"],
+  "installedModules": ["example"],
   "preferences": {
     "theme": "dark",
     "approvalChoice": "leave-unchanged"
@@ -154,7 +162,7 @@ merges to:
 
 ```json
 {
-  "enabledModules": ["example"],
+  "installedModules": ["example"],
   "preferences": {
     "theme": "dark",
     "optionalModulesSetup": "pending",
@@ -174,7 +182,7 @@ merges to:
 After writing, verify that every inventory destination exists and each
 non-config file matches the selected snapshot; the config is valid JSON and
 has the expected `source.repository` and `source.release`; pre-existing
-settings, module selections, and approval-related values were preserved; and
+settings, installed-module selections, and approval-related values were preserved; and
 no commit was recorded as the installed version. Verify catalog manifests
 and guides are at their declared inventory paths and that no functional
 optional-module assets or runtime data were installed or changed. Report any
@@ -186,3 +194,9 @@ Tell the user to select ODK from the VS Code Agent picker; installation does
 not make ODK the default agent. Do not pin a model or ask for a separate
 provider or model choice; use the model selected through the normal VS Code
 Copilot interface.
+
+The project-local configuration field is `installedModules`. Renaming the
+former `enabledModules` field is a breaking change: there is no automatic
+migration or compatibility fallback. Existing project configurations must be
+deliberately updated to the new field; readiness and update report a missing or
+invalid required selection instead of treating it as empty.

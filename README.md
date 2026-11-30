@@ -13,11 +13,15 @@ implementation, OpenSpec workflows, and optional modules.
   updates for AI-assisted development.
 - **Implementation specialist**: carries out approved software changes.
 - **OpenSpec workflows**: explore, propose, apply, and archive project changes.
-- **Optional modules**: capabilities such as the Wiki module can be installed
-  only when selected.
+- **Optional modules**: the release includes a catalog and manifests for
+  capabilities such as Wiki; their functional files are installed only in a
+  project where they are selected.
 
 ODK core installation and optional-module setup are intentionally separate.
-Core installation does not enable optional modules or seed module data.
+Core installation includes the optional-module catalog and lightweight
+manifests, but not optional functional files or module data. Readiness installs
+selected functional files in the current project; declining a module does not
+remove it from the release catalog or future setup choices.
 
 ## Install
 
@@ -29,7 +33,8 @@ semantic version is selected, including pre-releases. Core is installed
 first; optional modules are selected separately.
 
 After core installation, select **ODK** in the VS Code Agent picker. Run
-`/odk-readiness-check` to assess the project and choose optional modules.
+`/odk-readiness-check` to assess the project and choose optional modules to
+install in that project.
 
 ## Update
 
@@ -37,13 +42,13 @@ Select **ODK** and run `/odk-update` to check for a newer published release.
 By default, the highest semantic version is selected, including pre-releases;
 you can request a specific newer release instead. Downgrades are not supported.
 
-The update covers core and all enabled modules together. It previews additions,
+The update covers core and all installed modules together. It previews additions,
 replacements, removals, and configuration changes before asking for approval.
 Each locally modified managed file also requires separate approval before it
 can be replaced or removed. Declining either approval leaves the installation
 unchanged.
 
-Updates preserve project configuration, unrelated files, module selection, and
+Updates preserve project configuration, unrelated files, the installed-module selection, and
 module data such as Wiki content. Only the recorded release changes in the
 configuration. If an update fails after writes begin, ODK reports the partial
 state and any required manual recovery; it does not promise rollback.

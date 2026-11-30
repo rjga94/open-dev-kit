@@ -1,6 +1,6 @@
 # Wiki readiness
 
-Run this workflow only when the Wiki module is enabled and core readiness has
+Run this workflow only when `"wiki"` is recorded in `installedModules` and core readiness has
 dispatched its manifest-declared readiness workflow. Return findings and
 unresolved choices to ODK; do not communicate with the user directly. ODK
 obtains every user choice and approval. A readiness check is read-only.

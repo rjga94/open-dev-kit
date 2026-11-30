@@ -4,7 +4,7 @@ description: Safely plan and update the complete ODK installation to a published
 ---
 
 This core skill enters through the ODK orchestrator and is available whether
-or not optional modules are enabled. Follow
+or not optional modules are installed. Follow
 `.opendevkit/workflows/update.md` as the canonical workflow. ODK delegates
 discovery and planning to Readiness and handles user communication and
 approvals; Readiness applies and verifies only the approved plan.

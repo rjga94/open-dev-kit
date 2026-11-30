@@ -37,12 +37,12 @@ class BootstrapGuidanceTests(unittest.TestCase):
         assert_preserved(self, before, after)
         self.assertEqual(after["preferences"]["optionalModulesSetup"], "pending")
         self.assertEqual(after["preferences"]["approvalChoice"], "leave-unchanged")
-        self.assertEqual(after["enabledModules"], ["example"])
+        self.assertEqual(after["installedModules"], ["example"])
         self.assertEqual(after["source"]["repository"], "https://github.com/example/odk")
         self.assertEqual(after["source"]["release"], "v1.2.3")
         self.assertNotIn("commit", after["source"])
         self.assertIn(
-            "preserve all existing settings, enabled-module selections, preferences, "
+            "preserve all existing settings, installed-module selections, preferences, "
             "and approval-related values",
             self.normalized_guide,
         )
@@ -127,6 +127,15 @@ class BootstrapGuidanceTests(unittest.TestCase):
         self.assertEqual(len(destinations), len(set(destinations)))
 
     def test_catalog_metadata_is_distinct_from_module_assets(self):
+        for required in (
+            "Read the inventory's agent catalog",
+            "lightweight module manifests and guides",
+            "Do not install optional agents, skills,",
+            "Project-local optional-module installation is handled later by",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, self.normalized_guide)
+
         catalog = json.loads(
             (ROOT / ".opendevkit/agents/manifest.json").read_text(encoding="utf-8")
         )
@@ -140,6 +149,8 @@ class BootstrapGuidanceTests(unittest.TestCase):
         self.assertTrue(metadata)
         self.assertTrue(all((ROOT / path).is_file() for path in metadata))
         self.assertTrue(metadata.isdisjoint(functional))
+        self.assertIn("release catalog", self.normalized_guide)
+        self.assertIn("functional optional-module assets", self.normalized_guide)
 
 
 if __name__ == "__main__":

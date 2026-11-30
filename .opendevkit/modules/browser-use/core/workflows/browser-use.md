@@ -1,7 +1,8 @@
 # Browser-use module
 
 The optional browser-use module uses Playwright MCP for web navigation.
-ODK routes browser work to its internal specialist when the module is enabled.
+ODK routes browser work to its internal specialist only when `"browser-use"` is
+recorded in `.opendevkit/config.json` under `installedModules`.
 The browser preference is project-specific; the dedicated AI profile is shared
 on the machine and each project uses its own browser window.
 

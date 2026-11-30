@@ -26,6 +26,9 @@ class OrchestratorConversationGuidanceTests(unittest.TestCase):
         cls.conversation = section(
             cls.orchestrator, "## User-facing responses", "## Readiness workflow"
         )
+        cls.readiness = section(
+            cls.orchestrator, "## Readiness workflow", "## OpenSpec workflow"
+        )
         cls.normalized_conversation = " ".join(cls.conversation.split())
 
     def test_collaboration_stays_relevant_and_uses_focused_questions(self):
@@ -121,6 +124,25 @@ class OrchestratorConversationGuidanceTests(unittest.TestCase):
         self.assertNotRegex(
             overview.lower(),
             re.compile(r"new (?:conversation )?(?:mode|setting)|conversation setting"),
+        )
+
+    def test_module_prompt_describes_project_installation_without_catalog_exclusion(self):
+        readiness = " ".join(self.readiness.split())
+        self.assertIn(
+            "Would you like to install the `<module>` module in this project?",
+            readiness,
+        )
+        self.assertIn(
+            "Declining a module leaves its functional files uninstalled in this project, "
+            "but available in the catalog for later setup.",
+            readiness,
+        )
+        self.assertNotIn("Would you like to enable the `<module>` module?", readiness)
+        self.assertNotRegex(
+            readiness.lower(),
+            re.compile(
+                r"declin\w*.{0,100}(?:unavailable|removed from (?:the )?catalog|cannot be selected)"
+            ),
         )
 
 
